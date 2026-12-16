@@ -1,0 +1,169 @@
+/* Hero ke styles Hero.css mein hain */
+
+/* ===== Common ===== */
+
+.section-heading {
+  text-align: center;
+  margin-bottom: clamp(32px, 5vw, 50px);
+}
+
+.section-heading p {
+  color: #8b1e3f;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  margin-bottom: 15px;
+}
+
+.section-heading h2 {
+  margin: 0 0 12px;
+  font-size: clamp(26px, 4vw, 38px);
+  line-height: 1.2;
+  color: #2d1a20;
+}
+
+.section-heading span {
+  color: #777;
+}
+
+/* ===== Categories ===== */
+
+.categories {
+  padding: clamp(56px, 8vw, 90px) 8%;
+  background: white;
+}
+
+.category-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 25px;
+}
+
+.category-card {
+  padding: 35px 25px;
+  text-align: center;
+
+  background: #fff;
+  border: 1px solid #eeeeee;
+  border-radius: 12px;
+
+  transition: 0.3s;
+}
+
+.category-icon {
+  font-size: 45px;
+  margin-bottom: 15px;
+}
+
+.category-card h3 {
+  margin: 0 0 10px;
+  font-size: 21px;
+  color: #2d1a20;
+}
+
+.category-card p {
+  min-height: 55px;
+  margin: 0;
+  color: #777;
+  line-height: 1.5;
+}
+
+.category-card a {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 6px 0;
+  text-decoration: none;
+  color: #8b1e3f;
+  font-weight: 700;
+}
+
+/* ===== How it works ===== */
+
+.how-it-works {
+  padding: clamp(56px, 8vw, 90px) 8%;
+  background: #fff7f8;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 30px;
+}
+
+.step {
+  text-align: center;
+}
+
+.step span {
+  font-size: 14px;
+  color: #8b1e3f;
+  font-weight: 800;
+}
+
+.step h3 {
+  color: #2d1a20;
+  margin: 6px 0 8px;
+}
+
+.step p {
+  margin: 0;
+  color: #777;
+  line-height: 1.6;
+}
+
+/* Hover effect sirf mouse wale devices par (touch par atakta nahi) */
+@media (hover: hover) {
+  .category-card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.08);
+  }
+}
+
+/* ===== Responsive ===== */
+
+/* Tablet */
+@media (max-width: 1000px) {
+  .steps {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 36px 24px;
+  }
+}
+
+/* Chhota tablet: 2 cards ek row mein, teesra beech mein */
+@media (max-width: 900px) {
+  .category-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .category-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(50% - 12.5px);
+  }
+}
+
+/* Mobile */
+@media (max-width: 650px) {
+  .categories,
+  .how-it-works {
+    padding-left: 6%;
+    padding-right: 6%;
+  }
+
+  .category-grid,
+  .steps {
+    grid-template-columns: 1fr;
+  }
+
+  .category-card:last-child:nth-child(odd) {
+    width: auto;
+  }
+
+  .category-card {
+    padding: 28px 20px;
+  }
+
+  .category-card p {
+    min-height: 0;
+  }
+}

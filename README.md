@@ -1,0 +1,205 @@
+# ORUVYA
+
+**One place for every celebration.** Wedding vendor marketplace for **Photographers, Makeup Artists and Mehndi Artists**. Decor & Tent and more services are coming soon.
+
+Launch city: **Lucknow**. Vendors within 40 km of the visitor are shown first.
+
+## Screenshots
+
+| Home | Vendors |
+|---|---|
+| ![Home page](docs/screenshots/home.png) | ![Vendors page](docs/screenshots/vendors.png) |
+
+| Vendor details and booking |
+|---|
+| ![Vendor details](docs/screenshots/vendor-details.png) |
+
+## Tech stack
+
+| Concern | Technology |
+|---|---|
+| Authentication | Firebase Authentication (email + password) |
+| User / vendor / booking data | MongoDB (Mongoose), geo queries with a 2dsphere index |
+| Images | Cloudinary |
+| In-app notifications | Socket.IO (real time) + stored in MongoDB (bell icon) |
+| WhatsApp alerts | WhatsApp Cloud API (Meta) template message |
+| AI assistant | Google Gemini (`@google/genai`) |
+| Frontend | React 19 + Vite + React Router |
+| Backend | Node 20+ / Express 5 |
+
+## Features
+
+- **Customers:** search vendors, see vendors near them, view packages and availability, book, track bookings, get real-time notifications.
+- **Vendors:** register, wait for approval, then manage bookings (accept / decline), profile, packages, photos, blocked dates and shop location.
+- **Admin:** approve vendors, view users, bookings and stats.
+- **Nearby vendors:** when a visitor opens the site, the browser asks for location. If allowed and the visitor is within the service area (Lucknow + 40 km), only vendors within 40 km are shown, nearest first, with "km away" on each card. If location is denied or outside the area, the normal full list is shown.
+- **AI Assistant ("Ask AI"):** floating assistant for customers and vendors, text and voice (Hindi / English, hands-free). It never books or accepts anything by itself: it prepares an action and the user must press **Confirm** (or say "haan / confirm").
+
+## How it fits together
+
+1. A user signs up in the browser with **Firebase**. The client then calls `POST /api/auth/register`, which creates the profile in **MongoDB** (name, phone, role, vendor details).
+2. Every API call carries the Firebase ID token. The server verifies it and loads the user from MongoDB. **Roles are stored only in MongoDB**, so a user can never make themselves admin.
+3. Vendors register as `pending`. An admin approves them, and only then do they appear to customers.
+4. A customer books a package. The server saves the booking, creates an in-app notification, pushes it live to the vendor over Socket.IO, and sends a WhatsApp template message to the vendor's WhatsApp number.
+5. The vendor accepts or declines in the dashboard, and the customer is notified in-app.
+6. The AI assistant acts only for the logged-in user (identified by the Firebase token), with different tools per role, and only after explicit confirmation. Each user has an hourly message limit.
+
+## Project structure
+
+```
+ORUVYA/
+├── client/                 React + Vite frontend
+│   ├── public/             logo.png and static files
+│   └── src/
+│       ├── api/            axios calls
+│       ├── components/     Header, Hero, AssistantWidget ...
+│       ├── context/        Auth, Notification, Location
+│       ├── lib/            firebase, speech, format, service area
+│       ├── pages/          Home, Vendors, VendorDetails, admin/, vendor/, customer/
+│       └── style/          CSS files
+└── server/                 Express API
+    ├── config/             env, db, firebase, cloudinary
+    ├── controllers/  routes/  models/  middleware/
+    ├── services/           notifications, WhatsApp, AI agent
+    ├── scripts/            seedVendors, makeAdmin, backfillLocation
+    └── utils/              validation, availability, serviceArea
+```
+
+## Setup
+
+Requirements: Node.js 20 or newer, npm, Git.
+
+### 1. Install
+```bash
+git clone <your-repo-url> ORUVYA
+cd ORUVYA
+cd server && npm install
+cd ../client && npm install
+```
+
+### 2. Firebase
+1. [console.firebase.google.com](https://console.firebase.google.com) -> create a project -> **Authentication -> Sign-in method -> Email/Password -> Enable**.
+2. **Project settings -> General -> Your apps -> Web app** -> copy the config into `client/.env`.
+3. **Project settings -> Service accounts -> Generate new private key**. Save the file as `server/serviceAccountKey.json` and set `FIREBASE_SERVICE_ACCOUNT_PATH=./serviceAccountKey.json` in `server/.env`. (Alternative: put the JSON on **one line** in `FIREBASE_SERVICE_ACCOUNT_JSON`.)
+
+### 3. MongoDB
+Create a free Atlas cluster, allow your IP under Network Access, and put the connection string in `server/.env` as `MONGO_URI`.
+
+### 4. Cloudinary
+Copy cloud name, API key and API secret from the Cloudinary dashboard into `server/.env`.
+
+### 5. AI Assistant (optional)
+Create a key at [aistudio.google.com](https://aistudio.google.com) and set `GEMINI_API_KEY` in `server/.env`. Without a key the assistant is switched off and the rest of the app works normally.
+
+Privacy note: on Google's free tier prompts may be used to improve their products, so the AI never receives a customer's phone number and vendors only see a customer's first name.
+
+### 6. WhatsApp (optional while developing)
+Without credentials the server just logs `[whatsapp:dev] would send ...` and the booking still works. The admin Bookings table shows each message as sent / failed / skipped.
+
+To send real messages:
+1. [developers.facebook.com](https://developers.facebook.com) -> create an app -> add **WhatsApp**. Note the **Phone number ID** and create a permanent **System User access token**.
+2. In WhatsApp Manager -> **Message templates**, create a template:
+   - Name: `new_booking_request` - Category: **Utility** - Language: English
+   - Body (exactly 5 variables):
+     `Hello {{1}}, you have a new booking request from {{2}} for {{3}} on {{4}} at {{5}}. Open ORUVYA to accept or decline.`
+3. Fill `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` in `server/.env`.
+
+Business-initiated WhatsApp messages **must** use an approved template, which is why a template is used. In Meta's test mode you can only message up to 5 verified numbers.
+
+### 7. Environment files
+```bash
+# Windows (PowerShell)
+copy server\.env.example server\.env
+copy client\.env.example client\.env
+# macOS / Linux
+cp server/.env.example server/.env && cp client/.env.example client/.env
+```
+
+**`server/.env`**
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `MONGO_URI` | yes | MongoDB connection string |
+| `FIREBASE_SERVICE_ACCOUNT_PATH` (or `_JSON` / `_BASE64`) | yes | Firebase Admin credentials |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | for photo upload | Image storage |
+| `PORT`, `CLIENT_URL` | no | Defaults: 5000 and `http://localhost:5173` |
+| `GEMINI_API_KEY`, `AGENT_MODEL`, `AGENT_FALLBACK_MODEL` | no | AI assistant |
+| `AGENT_THINKING`, `AGENT_HOURLY_LIMIT`, `AGENT_RETRY_DELAY_MS`, `AGENT_DEBUG` | no | Assistant tuning |
+| `WHATSAPP_*`, `DEFAULT_COUNTRY_CODE` | no | WhatsApp alerts |
+
+**`client/.env`:** `VITE_API_URL`, `VITE_SOCKET_URL`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`.
+
+### 8. Run
+```bash
+cd server
+npm run seed                # optional demo vendors
+npm run backfill-location   # only if you already have vendors without a location
+npm run dev                 # http://localhost:5000
+
+cd ../client
+npm run dev                 # http://localhost:5173
+```
+
+You should see `Firebase Admin ready` and `MongoDB connected` in the server terminal.
+
+### 9. Create your admin
+Register normally in the app, then:
+```bash
+cd server
+npm run make-admin -- you@example.com
+```
+Log out and in again. You'll land on `/admin`.
+
+## Scripts
+
+| Where | Command | What it does |
+|---|---|---|
+| server | `npm run dev` | Start API with auto-reload |
+| server | `npm start` | Start API (production) |
+| server | `npm run seed` | Add demo vendors |
+| server | `npm run make-admin -- email` | Make a registered user an admin |
+| server | `npm run backfill-location` | Give old vendors a location and build the geo index |
+| client | `npm run dev` | Start the website |
+| client | `npm run build` | Production build into `client/dist` |
+| client | `npm run lint` | ESLint |
+
+## Routes
+
+| Path | Who |
+|---|---|
+| `/`, `/vendors`, `/vendors/:id`, `/login`, `/register` | everyone |
+| `/my-bookings` | customer |
+| `/vendor/dashboard` | vendor (bookings, profile, packages, photos, availability) |
+| `/admin`, `/admin/vendors`, `/admin/bookings`, `/admin/users` | admin |
+
+## API summary
+`/api/auth` register, me - `/api/vendors` public listing (optional `lat`, `lng`, `radius`), detail, availability - `/api/vendor` own profile, images, packages, blocked dates - `/api/bookings` create, mine, vendor, status - `/api/notifications` - `/api/admin` stats, vendors, users, bookings - `/api/agent` chat, confirm / cancel action
+
+## Deploying
+Set `CLIENT_URL` on the server to your frontend origin (comma-separate several), and `VITE_API_URL` / `VITE_SOCKET_URL` on the client to your API origin. Socket.IO needs a host that supports persistent connections (Render, Railway, a VPS - not serverless). Add your production domain under Firebase **Authentication -> Settings -> Authorized domains**.
+
+## Security notes
+- Never commit `.env` or `serviceAccountKey.json`. If a secret was ever pushed, rotate it.
+- Firebase **web** config values are public by design, but restrict the web API key to your domains in Google Cloud Console.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `Missing required env vars: MONGO_URI` | Create `server/.env` from `.env.example` |
+| Firebase key is "not valid JSON" | Use `FIREBASE_SERVICE_ACCOUNT_PATH=./serviceAccountKey.json` instead of pasting JSON |
+| MongoDB connection fails | Add your IP in Atlas Network Access, check user and password |
+| Vendors missing in nearby search | Run `npm run backfill-location` |
+| Location popup never appears | Use `localhost` or HTTPS and allow location in browser site settings |
+| Assistant: model not found (404) | Change `AGENT_MODEL` in `server/.env` |
+| Assistant busy (429 / 503) | It retries twice, then uses `AGENT_FALLBACK_MODEL` |
+| CORS error | Put your frontend URL in `CLIENT_URL` |
+
+## Roadmap
+- More services (Decor & Tent and others) and more cities
+- Streaming assistant replies, Hindi confirm messages
+- One shared rule set for booking checks
+- Mobile polish for dashboards and admin pages
+
+## License
+ISC
